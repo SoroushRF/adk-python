@@ -1,0 +1,68 @@
+name: Validate parallel grounding citations fix (rebased)
+
+on:
+  push:
+    branches: [validation/parallel-grounding-citations-3]
+
+permissions:
+  contents: read
+
+env:
+  SKIP_PACKAGE_FLAGS: --no-install-package lancedb
+
+jobs:
+  lint:
+    name: Pre-commit on changed files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: 4b3d0a9afc2c191dc8a179793838633ee4d2f5d9
+          fetch-depth: 5
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - name: Run pre-commit on the files this change touches
+        run: |
+          test "$(git rev-parse HEAD)" = 4b3d0a9afc2c191dc8a179793838633ee4d2f5d9
+          pip install pre-commit
+          pre-commit run --show-diff-on-failure --files $(git diff --name-only HEAD~3 HEAD)
+
+  unit-test:
+    name: Unit tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          ref: 4b3d0a9afc2c191dc8a179793838633ee4d2f5d9
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          enable-cache: false
+      - name: Install dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = 4b3d0a9afc2c191dc8a179793838633ee4d2f5d9
+          uv venv .venv
+          source .venv/bin/activate
+          uv sync --extra test $SKIP_PACKAGE_FLAGS
+      - name: Targeted tests
+        run: |
+          uv run pytest -v tests/unittests/flows/llm_flows/tools/test_batch_executor.py tests/unittests/flows/llm_flows/core/test_finalizer.py tests/unittests/tools/test_google_search_agent_tool.py
+      - name: Full unit suite
+        run: |
+          set -o pipefail
+          uv run pytest tests/unittests -n auto | tee "$RUNNER_TEMP/pytest.log"
+      - name: Summary
+        if: always()
+        run: |
+          grep -E '[0-9]+ (passed|failed)' "$RUNNER_TEMP/pytest.log" | tail -1 >> "$GITHUB_STEP_SUMMARY" || true
+          sed -n '/short test summary info/,$p' "$RUNNER_TEMP/pytest.log" | head -30 >> "$GITHUB_STEP_SUMMARY" || true
