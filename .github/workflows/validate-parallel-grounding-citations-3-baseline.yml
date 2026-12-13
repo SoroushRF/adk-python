@@ -1,0 +1,31 @@
+name: Baseline rehydration tests on upstream main
+
+on:
+  push:
+    branches: [validation/parallel-grounding-citations-3]
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          repository: google/adk-python
+          ref: ca937f769cd52d42bbdb5ee87c51d3014f79171b
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          enable-cache: false
+      - name: Run the rehydration tests on upstream main
+        run: |
+          uv venv .venv
+          source .venv/bin/activate
+          uv sync --extra test --no-install-package lancedb
+          uv run pytest tests/unittests/workflow/utils/test_rehydration_utils.py -q

@@ -2,7 +2,7 @@ name: Validate parallel grounding citations fix (rebased)
 
 on:
   push:
-    branches: [validation/parallel-grounding-citations-3]
+    branches: [validation/parallel-grounding-citations-3-off]
 
 permissions:
   contents: read
