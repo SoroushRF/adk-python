@@ -1,6 +1,7 @@
 name: Validate docx run breaks fix (rebased)
 
 on:
+  workflow_dispatch:
   push:
     branches: [validation/docx-run-breaks-rebased]
 
